@@ -520,6 +520,8 @@ struct Table {
     rows: Vec<Vec<String>>,
     widths: Vec<f32>,
     totals: bool,
+    /// A small schematic for each opening row: width, height, and whether it is a door.
+    opening_previews: Vec<Option<(f32, f32, bool)>>,
 }
 
 fn table_of(m: &Model, view: Option<Id>, sc: &Schedule) -> Table {
@@ -561,18 +563,34 @@ fn table_of(m: &Model, view: Option<Id>, sc: &Schedule) -> Table {
             )
         })
         .collect();
+    let opening_previews = if matches!(sc.opening_view, Some(crate::model::OpeningScheduleView::Elevation | crate::model::OpeningScheduleView::Plan))
+        && matches!(sc.category().as_str(), "door" | "window")
+    {
+        let door = sc.category() == "door";
+        let previews = t.ids.iter().map(|ids| {
+            let id = *ids.first()?;
+            let element = m.elements.get(id)?;
+            let dims = m.opening_dims(element).ok()?;
+            Some((dims.width as f32, dims.height as f32, door))
+        }).collect::<Vec<_>>();
+        headings.insert(0, m.language.word("Preview").to_string());
+        for row in &mut rows { row.insert(0, String::new()); }
+        previews
+    } else { Vec::new() };
     let widths = (0..headings.len())
         .map(|i| {
+            if !opening_previews.is_empty() && i == 0 { return 76.0; }
             let widest = headings.get(i).map_or(0.0, |c| font::width(c, CELL_TEXT));
             rows.iter().filter_map(|r| r.get(i)).map(|c| font::width(c, CELL_TEXT)).fold(widest, f32::max) + 2.0 * PAD
         })
         .collect();
-    Table { headings, rows, widths, totals: t.totals.is_some() }
+    Table { headings, rows, widths, totals: t.totals.is_some(), opening_previews }
 }
 
 fn table_size(name: &str, t: &Table) -> (u32, u32) {
     let width = t.widths.iter().sum::<f32>().max(2.0 * PAD + font::width(name, TITLE_TEXT));
-    (width.ceil() as u32, (TITLE_ROW + ROW * (t.rows.len() + 1) as f32).ceil() as u32)
+    let row = if t.opening_previews.is_empty() { ROW } else { 64.0 };
+    (width.ceil() as u32, (TITLE_ROW + row * (t.rows.len() + 1) as f32).ceil() as u32)
 }
 
 /// Schedule `sc` as a ruled table from its top left corner at `(x, y)` px: its title, then its
@@ -590,14 +608,22 @@ fn table(d: &mut Drawing, m: &Model, view: Option<Id>, sc: &Schedule, (x, y): (f
     let top = y + TITLE_ROW;
     rule(d, (x, top), (x + w, top), Pen::PROJECTION);
     let last = t.rows.len();
+    let row_height = if t.opening_previews.is_empty() { ROW } else { 64.0 };
     for (i, cells) in std::iter::once(&t.headings).chain(&t.rows).enumerate() {
-        let row = top + ROW * i as f32;
+        let row = top + row_height * i as f32;
         if i > 0 {
             rule(d, (x, row), (x + w, row), if i == 1 || (t.totals && i == last) { Pen::MEDIUM } else { Pen::FINE });
         }
         let mut left = x;
-        for (text, width) in cells.iter().zip(&t.widths) {
-            d.text(text, (left + PAD + font::width(text, CELL_TEXT) / 2.0, row + ROW / 2.0), CELL_TEXT, INK);
+        for (column, (text, width)) in cells.iter().zip(&t.widths).enumerate() {
+            if !t.opening_previews.is_empty() && column == 0 && i > 0 {
+                if let Some(Some((opening_width, opening_height, door))) = t.opening_previews.get(i - 1) {
+                    draw_opening_preview(d, left, row, *opening_width, *opening_height, *door,
+                        matches!(sc.opening_view, Some(crate::model::OpeningScheduleView::Plan)));
+                }
+            } else {
+                d.text(text, (left + PAD + font::width(text, CELL_TEXT) / 2.0, row + row_height / 2.0), CELL_TEXT, INK);
+            }
             left += width;
         }
     }
@@ -605,6 +631,51 @@ fn table(d: &mut Drawing, m: &Model, view: Option<Id>, sc: &Schedule, (x, y): (f
     for width in t.widths.iter().take(t.widths.len().saturating_sub(1)) {
         left += width;
         rule(d, (left, top), (left, y + h), Pen::FINE);
+    }
+}
+
+/// Draw a compact technical symbol in a schedule cell. Elevation shows the frame and glazing/leaf;
+/// plan shows the opening in the wall and, for doors, its swing arc.
+fn draw_opening_preview(d: &mut Drawing, x: f32, y: f32, width: f32, height: f32, door: bool, plan: bool) {
+    let (cx, cy) = (x + 38.0, y + 32.0);
+    let (w, h) = if plan {
+        (48.0, 14.0)
+    } else {
+        let ratio = (width / height.max(1.0)).clamp(0.35, 2.2);
+        let h = 44.0;
+        ((h * ratio).clamp(20.0, 58.0), h)
+    };
+    let (l, r, t, b) = (cx - w / 2.0, cx + w / 2.0, cy - h / 2.0, cy + h / 2.0);
+    let line = |d: &mut Drawing, pts: Vec<(f32, f32)>| d.stroke(pts, Pen::PROJECTION, INK, None, false);
+    if plan {
+        // Wall faces and opening jambs.
+        line(d, vec![(l - 10.0, cy - 5.0), (l, cy - 5.0)]);
+        line(d, vec![(r, cy - 5.0), (r + 10.0, cy - 5.0)]);
+        line(d, vec![(l - 10.0, cy + 5.0), (l, cy + 5.0)]);
+        line(d, vec![(r, cy + 5.0), (r + 10.0, cy + 5.0)]);
+        line(d, vec![(l, cy - 5.0), (l, cy + 5.0)]);
+        line(d, vec![(r, cy - 5.0), (r, cy + 5.0)]);
+        if door {
+            let hinge = (l, cy - 5.0);
+            line(d, vec![hinge, (l, cy - 5.0 - w)]);
+            let arc: Vec<_> = (0..=12).map(|i| {
+                let a = std::f32::consts::FRAC_PI_2 * i as f32 / 12.0;
+                (l + w * a.cos(), cy - 5.0 - w * a.sin())
+            }).collect();
+            line(d, arc);
+        } else {
+            line(d, vec![(l, cy), (r, cy)]);
+            line(d, vec![(l, cy - 3.0), (r, cy - 3.0)]);
+        }
+    } else {
+        d.stroke(vec![(l, t), (r, t), (r, b), (l, b)], Pen::PROJECTION, INK, None, true);
+        if door {
+            line(d, vec![(l, t), (r, b)]);
+        } else {
+            line(d, vec![(l + 3.0, t + 3.0), (r - 3.0, t + 3.0), (r - 3.0, b - 3.0), (l + 3.0, b - 3.0)]);
+            line(d, vec![(cx, t + 3.0), (cx, b - 3.0)]);
+            line(d, vec![(l + 3.0, cy), (r - 3.0, cy)]);
+        }
     }
 }
 

@@ -2055,6 +2055,19 @@ pub struct Placed {
 /// A schedule view: the elements of category `of` in rows, as the `schedule` command lists them:
 /// its `fields` (its category's unless it chooses), of the elements its `filters` keep, sorted by
 /// its `sort` fields (by its first unless it says) and, `grouped`, a row for each set of their values.
+/// The small drawing shown beside each door or window in its schedule.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpeningScheduleView {
+    /// Keep the schedule as a text-and-number table.
+    #[default]
+    None,
+    /// Show the opening from the front (elevation).
+    Elevation,
+    /// Show the opening from above (plan).
+    Plan,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Schedule {
@@ -2076,6 +2089,9 @@ pub struct Schedule {
     pub sort: Vec<crate::schedule::Sort>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub grouped: bool,
+    /// How doors or windows are pictured in this schedule; independent for each schedule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opening_view: Option<OpeningScheduleView>,
     /// A material takeoff's view: what it counts and how it groups it, where `of` is `takeoff`. Its rows are
     /// worked out from the model each time it is drawn (`crate::takeoff`), so an edit changes them.
     #[serde(default, skip_serializing_if = "Option::is_none")]

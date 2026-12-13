@@ -7515,6 +7515,13 @@ fn schedule(s: &mut Session, p: &Value) -> R {
     if let Some(v) = p.get("grouped").filter(|v| !v.is_null()) {
         (sc.grouped, changed) = (v.as_bool().ok_or_else(|| bad(c, format!("`grouped` is true or false, not {v}")))?, true);
     }
+    if let Some(v) = p.get("opening_view").filter(|v| !v.is_null()) {
+        let view: crate::model::OpeningScheduleView = read("opening_view", v.clone())?;
+        if !matches!(sc.category().as_str(), "door" | "window") {
+            return Err(bad(c, "an opening preview is only available in door and window schedules"));
+        }
+        (sc.opening_view, changed) = (Some(view), true);
+    }
     // A new one is made whatever it's given.
     let changed = changed || (found.is_none() && builtin.is_none());
     let id = match (found, changed) {

@@ -8468,6 +8468,9 @@ impl BimApp {
                     let (units, decimals, signs) =
                         (self.session.model.units, self.session.model.decimals, self.session.model.signs.clone());
                     let show_units = self.show_units;
+                    let opening_preview = matches!(sc.opening_view, Some(bimcraft_core::model::OpeningScheduleView::Elevation | bimcraft_core::model::OpeningScheduleView::Plan))
+                        && matches!(sc.category().as_str(), "door" | "window");
+                    let preview_plan = matches!(sc.opening_view, Some(bimcraft_core::model::OpeningScheduleView::Plan));
                     let said = |c: &schedule::Column, v: &Value| {
                         let text = schedule::shown_style(
                             schedule::Show {
@@ -8497,6 +8500,7 @@ impl BimApp {
                     let mut table_rect = Rect::NOTHING;
                     ScrollArea::both().show(ui, |ui| {
                         let grid = Grid::new(("schedule", &sc.name)).with_row_color(row_color).spacing(vec2(28.0, 6.0)).show(ui, |ui| {
+                            if opening_preview { ui.label(RichText::new(t("Preview")).strong()); }
                             for c in &table.columns {
                                 let heading = schedule::Column { heading: t(&c.heading).to_string(), kind: c.kind };
                                 ui.label(
@@ -8507,6 +8511,49 @@ impl BimApp {
                             ui.end_row();
                             for ((row, ids), &selected) in table.rows.iter().zip(&table.ids).zip(&selected) {
                                 let mut cells = Rect::NOTHING;
+                                if opening_preview {
+                                    let (rect, _) = ui.allocate_exact_size(vec2(76.0, 56.0), egui::Sense::hover());
+                                    cells = cells.union(rect);
+                                    if let Some(element) = ids.first().and_then(|id| self.session.model.elements.get(*id)) {
+                                        if let Ok(dims) = self.session.model.opening_dims(element) {
+                                            let painter = ui.painter();
+                                            let stroke = egui::Stroke::new(1.0, ui.visuals().text_color());
+                                            let center = rect.center();
+                                            if preview_plan {
+                                                let left = center.x - 23.0;
+                                                let right = center.x + 23.0;
+                                                painter.line_segment([pos2(left - 8.0, center.y - 5.0), pos2(left, center.y - 5.0)], stroke);
+                                                painter.line_segment([pos2(right, center.y - 5.0), pos2(right + 8.0, center.y - 5.0)], stroke);
+                                                painter.line_segment([pos2(left - 8.0, center.y + 5.0), pos2(left, center.y + 5.0)], stroke);
+                                                painter.line_segment([pos2(right, center.y + 5.0), pos2(right + 8.0, center.y + 5.0)], stroke);
+                                                if matches!(element, Element::Door(_)) {
+                                                    painter.line_segment([pos2(left, center.y - 5.0), pos2(left, center.y - 28.0)], stroke);
+                                                    let arc: Vec<Pos2> = (0..=12).map(|i| {
+                                                        let a = std::f32::consts::FRAC_PI_2 * i as f32 / 12.0;
+                                                        pos2(left + 23.0 * a.cos(), center.y - 5.0 - 23.0 * a.sin())
+                                                    }).collect();
+                                                    painter.add(egui::Shape::line(arc, stroke));
+                                                } else {
+                                                    painter.line_segment([pos2(left, center.y), pos2(right, center.y)], stroke);
+                                                    painter.line_segment([pos2(left, center.y - 3.0), pos2(right, center.y - 3.0)], stroke);
+                                                }
+                                            } else {
+                                                let ratio = (dims.width / dims.height.max(1.0)).clamp(0.35, 2.2) as f32;
+                                                let h = 42.0;
+                                                let w = (h * ratio).clamp(20.0, 58.0);
+                                                let frame = Rect::from_center_size(center, vec2(w, h));
+                                                painter.rect_stroke(frame, 0.0, stroke, egui::StrokeKind::Middle);
+                                                if matches!(element, Element::Door(_)) {
+                                                    painter.line_segment([frame.left_top(), frame.right_bottom()], stroke);
+                                                } else {
+                                                    painter.rect_stroke(frame.shrink(3.0), 0.0, stroke, egui::StrokeKind::Middle);
+                                                    painter.line_segment([pos2(center.x, frame.top() + 3.0), pos2(center.x, frame.bottom() - 3.0)], stroke);
+                                                    painter.line_segment([pos2(frame.left() + 3.0, center.y), pos2(frame.right() - 3.0, center.y)], stroke);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 for (v, c) in row.iter().zip(&table.columns) {
                                     let said = said(c, v);
                                     let text = RichText::new(&said);

@@ -8514,8 +8514,9 @@ impl BimApp {
                                 if opening_preview {
                                     let (rect, _) = ui.allocate_exact_size(vec2(76.0, 56.0), egui::Sense::hover());
                                     cells = cells.union(rect);
-                                    if let Some(element) = ids.first().and_then(|id| self.session.model.elements.get(*id)) {
-                                        if let Ok(dims) = self.session.model.opening_dims(element) {
+                                    if let Some(element) = ids.first().and_then(|id| self.session.model.elements.get(*id))
+                                        && let Ok(dims) = self.session.model.opening_dims(element)
+                                    {
                                             let painter = ui.painter();
                                             let stroke = egui::Stroke::new(1.0, ui.visuals().text_color());
                                             let center = rect.center();
@@ -8551,7 +8552,6 @@ impl BimApp {
                                                     painter.line_segment([pos2(frame.left() + 3.0, center.y), pos2(frame.right() - 3.0, center.y)], stroke);
                                                 }
                                             }
-                                        }
                                     }
                                 }
                                 for (v, c) in row.iter().zip(&table.columns) {

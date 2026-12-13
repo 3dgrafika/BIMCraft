@@ -551,7 +551,7 @@ fn table_of(m: &Model, view: Option<Id>, sc: &Schedule) -> Table {
         }
         rows.push(row);
     }
-    let headings: Vec<String> = t
+    let mut headings: Vec<String> = t
         .columns
         .iter()
         .map(|c| {

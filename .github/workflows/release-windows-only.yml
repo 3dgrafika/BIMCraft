@@ -7,7 +7,7 @@
 # `gh release create`, which is what gives it the SHA-256 digest the updater checks it against.
 # A stable tag (no pre-release suffix such as -rc.1) is also published, by the last two jobs, as the APT repository at
 # bimcraft.ipedrax.com, from the .deb files of the newest three stable releases (docs/areas/packaging.md).
-name: Release
+name: Windows Release
 
 on:
   push:

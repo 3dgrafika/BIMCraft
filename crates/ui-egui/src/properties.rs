@@ -6230,6 +6230,34 @@ impl BimApp {
                             change = Some(json!({"filters": filters}));
                         }
                     }
+                    3 => {
+                        if matches!(cat.as_str(), "door" | "window") {
+                            ui.label(RichText::new(t("Opening preview")).strong());
+                            ui.add_space(4.0);
+                            let mut view = sc.opening_view.unwrap_or_default();
+                            let selected = match view {
+                                bimcraft_core::model::OpeningScheduleView::None => t("None"),
+                                bimcraft_core::model::OpeningScheduleView::Elevation => t("Elevation"),
+                                bimcraft_core::model::OpeningScheduleView::Plan => t("Plan"),
+                            };
+                            ComboBox::from_id_salt("opening-schedule-view").selected_text(selected).width(220.0).show_ui(ui, |ui| {
+                                for (candidate, label) in [
+                                    (bimcraft_core::model::OpeningScheduleView::None, "None"),
+                                    (bimcraft_core::model::OpeningScheduleView::Elevation, "Elevation"),
+                                    (bimcraft_core::model::OpeningScheduleView::Plan, "Plan"),
+                                ] {
+                                    ui.selectable_value(&mut view, candidate, t(label));
+                                }
+                            });
+                            if Some(view) != sc.opening_view {
+                                change = Some(json!({"opening_view": view}));
+                            }
+                            ui.add_space(6.0);
+                            ui.label(t("The choice is saved separately in each door or window schedule."));
+                        } else {
+                            ui.label(t("Opening previews are available only for door and window schedules."));
+                        }
+                    }
                     _ => {
                         let mut sort: Vec<Sort> = sc.sort.clone();
                         let mut edited = false;
@@ -6280,37 +6308,6 @@ impl BimApp {
                         let mut every = !sc.grouped;
                         if ui.checkbox(&mut every, t("Itemize every instance")).changed() {
                             change = Some(json!({"grouped": !every}));
-                        }
-                    }
-                    3 => {
-                        if matches!(cat.as_str(), "door" | "window") {
-                            ui.label(RichText::new(t("Opening preview")).strong());
-                            ui.add_space(4.0);
-                            let mut view = sc.opening_view.unwrap_or_default();
-                            let selected = match view {
-                                bimcraft_core::model::OpeningScheduleView::None => t("None"),
-                                bimcraft_core::model::OpeningScheduleView::Elevation => t("Elevation"),
-                                bimcraft_core::model::OpeningScheduleView::Plan => t("Plan"),
-                            };
-                            ComboBox::from_id_salt("opening-schedule-view")
-                                .selected_text(selected)
-                                .width(220.0)
-                                .show_ui(ui, |ui| {
-                                    for (candidate, label) in [
-                                        (bimcraft_core::model::OpeningScheduleView::None, "None"),
-                                        (bimcraft_core::model::OpeningScheduleView::Elevation, "Elevation"),
-                                        (bimcraft_core::model::OpeningScheduleView::Plan, "Plan"),
-                                    ] {
-                                        ui.selectable_value(&mut view, candidate, t(label));
-                                    }
-                                });
-                            if Some(view) != sc.opening_view {
-                                change = Some(json!({"opening_view": view}));
-                            }
-                            ui.add_space(6.0);
-                            ui.label(t("The choice is saved separately in each door or window schedule."));
-                        } else {
-                            ui.label(t("Opening previews are available only for door and window schedules."));
                         }
                     }
                 }

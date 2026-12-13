@@ -6260,7 +6260,8 @@ impl BimApp {
                         } else {
                             ui.label(t("Opening previews are available only for door and window schedules."));
                         }
-                    }                    _ => {
+                    }
+                    _ => {
                         let mut sort: Vec<Sort> = sc.sort.clone();
                         let mut edited = false;
                         Grid::new("schedule-sort").num_columns(4).spacing(vec2(8.0, 6.0)).show(ui, |ui| {

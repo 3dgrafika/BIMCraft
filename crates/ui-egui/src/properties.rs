@@ -6240,18 +6240,15 @@ impl BimApp {
                                 bimcraft_core::model::OpeningScheduleView::Elevation => t("Elevation"),
                                 bimcraft_core::model::OpeningScheduleView::Plan => t("Plan"),
                             };
-                            ComboBox::from_id_salt("opening-schedule-view")
-                                .selected_text(selected)
-                                .width(220.0)
-                                .show_ui(ui, |ui| {
-                                    for (candidate, label) in [
-                                        (bimcraft_core::model::OpeningScheduleView::None, "None"),
-                                        (bimcraft_core::model::OpeningScheduleView::Elevation, "Elevation"),
-                                        (bimcraft_core::model::OpeningScheduleView::Plan, "Plan"),
-                                    ] {
-                                        ui.selectable_value(&mut view, candidate, t(label));
-                                    }
-                                });
+                            ComboBox::from_id_salt("opening-schedule-view").selected_text(selected).width(220.0).show_ui(ui, |ui| {
+                                for (candidate, label) in [
+                                    (bimcraft_core::model::OpeningScheduleView::None, "None"),
+                                    (bimcraft_core::model::OpeningScheduleView::Elevation, "Elevation"),
+                                    (bimcraft_core::model::OpeningScheduleView::Plan, "Plan"),
+                                ] {
+                                    ui.selectable_value(&mut view, candidate, t(label));
+                                }
+                            });
                             if Some(view) != sc.opening_view {
                                 change = Some(json!({"opening_view": view}));
                             }
